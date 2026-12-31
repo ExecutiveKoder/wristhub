@@ -38,13 +38,22 @@ It works with lights, switches, locks, garage doors, blinds, climate, music, fan
 |---|---|
 | **Home Assistant** | 2026.11 or later |
 | **Apple Watch** | watchOS 26 or later: Series 6, SE 2, the first Ultra, or newer |
-| **On the watch** | The WristHub app, from the App Store (coming soon) |
+| **The WristHub app** | Free, on the watch. [Get it here](#1-get-the-app-on-your-watch) |
+| **The WristHub add-on** | Free, in Home Assistant. That's this page |
 
-This page is the Home Assistant half of WristHub. You need both halves.
+You need both: the app on your watch, and the add-on in Home Assistant.
 
 ## Install
 
-### 1. Add it to Home Assistant
+### 1. Get the app on your watch
+
+<!-- app-link -->
+**Coming soon.** WristHub is on its way to the App Store, and the download link will be here once Apple approves it.
+<!-- /app-link -->
+
+You don't need an iPhone. On the watch, open the **App Store**, search for **WristHub** and install it. On a child's watch with Ask to Buy, you'll get a request to approve.
+
+### 2. Add it to Home Assistant
 
 With [HACS](https://hacs.xyz) installed, click this button, then **Download**, and restart Home Assistant:
 
@@ -54,7 +63,7 @@ Then click this one to switch it on:
 
 [![Add WristHub to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=wristhub)
 
-### 2. Connect a watch
+### 3. Connect a watch
 
 1. On the watch, open **WristHub**, tap **Connect** and enter your Home Assistant's address, such as `192.168.1.10`.
 2. In Home Assistant, open **WristHub** in the sidebar and choose who the watch is for.

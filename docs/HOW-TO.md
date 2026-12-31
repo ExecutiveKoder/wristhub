@@ -1,5 +1,6 @@
 # How to use WristHub
 
+- [Get the app on your watch](#get-the-app-on-your-watch)
 - [Install it in Home Assistant](#install-it-in-home-assistant)
 - [Connect a watch](#connect-a-watch)
 - [Set limits for a child or guest](#set-limits-for-a-child-or-guest)
@@ -8,6 +9,17 @@
 - [Lost, replaced or handed-down watches](#lost-replaced-or-handed-down-watches)
 - [Update or remove it](#update-or-remove-it)
 - [Fix a problem](#fix-a-problem)
+
+## Get the app on your watch
+
+<!-- app-link -->
+**Coming soon.** WristHub is on its way to the App Store, and the download link will be here once Apple approves it.
+<!-- /app-link -->
+
+1. On the watch, press the Digital Crown and open the **App Store**.
+2. Search for **WristHub** and tap **Get**.
+
+You don't need an iPhone. The watch needs watchOS 26 or later, which you can check on the watch under **Settings > General > About**.
 
 ## Install it in Home Assistant
 
