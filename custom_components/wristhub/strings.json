@@ -1,0 +1,35 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "WristHub",
+        "description": "Connects Apple Watches straight to this server, with post-quantum encryption. Watches use this port, so it must be free.",
+        "data": {
+          "port": "Port"
+        }
+      }
+    },
+    "abort": {
+      "old_openssl": "This Home Assistant's encryption library is too old for post-quantum encryption. Update Home Assistant, then try again."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Connect a watch",
+        "description": "Open WristHub on the watch and enter `{address}`. Then type the 6 numbers it shows.",
+        "data": {
+          "code": "Code on the watch",
+          "who": "Whose watch is it?"
+        }
+      }
+    },
+    "error": {
+      "code": "No watch is showing that code. Check it, or start again on the watch."
+    },
+    "abort": {
+      "done": "The watch is connected.",
+      "not_running": "WristHub isn't running. Check the log."
+    }
+  }
+}
