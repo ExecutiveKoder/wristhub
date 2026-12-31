@@ -3,9 +3,22 @@
 <h1 align="center">WristHub for Home Assistant</h1>
 
 <p align="center"><b>Your home, on your wrist.</b><br>
-Control Home Assistant straight from an Apple Watch. No iPhone needed. No cloud.</p>
+Control Home Assistant straight from an Apple Watch. No iPhone needed. No cloud.<br>
+<b>Protected with post-quantum encryption.</b></p>
 
 ![WristHub on Apple Watch: favourites, rooms, a child's watch, and a garage door asking before it opens](images/watch.png)
+
+## 🔐 Post-quantum encryption, built in
+
+**Everything between your watch and your home is protected with post-quantum encryption.**
+
+Someone could record encrypted traffic today and try to unlock it years from now with a quantum computer. WristHub is designed with that in mind, because it opens your doors.
+
+- **ML-KEM-768**, the post-quantum standard published by NIST (FIPS 203), agrees the secret between your watch and your server
+- **AES-256** seals every message with that secret
+- **Two layers**, one inside the other, so your doors don't rely on a single lock
+
+**It's always on.** There's nothing to set up, and no setting to turn it off. [See how it works](#how-its-protected)
 
 ## Why WristHub
 
@@ -16,7 +29,6 @@ Most watch apps need an iPhone nearby. WristHub doesn't. The watch talks directl
 - **Doors ask first.** Garage doors and gates ask before they move. Unlocking a lock needs a one-second hold.
 - **Private.** No cloud service, no account, no tracking and no subscription.
 - **Quick to use.** Up to 10 favourites on the first screen, then your rooms, then everything else.
-- **Built for the future.** Post-quantum encryption, all the way between the watch and your server.
 
 It works with lights, switches, locks, garage doors, blinds, climate, music, fans, vacuums, scenes, scripts and sensors. Watches with full access also get cameras and alarms.
 
@@ -61,9 +73,11 @@ Your Home Assistant enforces the limits, not the watch, so they can't be bypasse
 ## How it's protected
 
 - **Your server only.** A watch works only with the Home Assistant it was connected to. It won't control one at a friend's house.
-- **Two locks.** Connections use TLS 1.3 with a post-quantum key exchange. Inside that, every message is sealed again with a secret only the watch and your server hold.
-- **Nothing to steal on the way.** The secret is agreed with ML-KEM-768 and is never sent. Recorded messages can't be replayed.
+- **Two locks.** The outer one is **TLS 1.3**, using the post-quantum X25519MLKEM768 key exchange that current Apple Watches and Home Assistant both support. Inside that, every message is always sealed again with **AES-256-GCM**, using a secret only the watch and your server hold.
+- **Nothing to steal on the way.** The secret is agreed with **ML-KEM-768** and is never sent. Recorded messages can't be replayed.
 - **No Home Assistant password on the watch.** Lost a watch? Disconnect it from the WristHub page.
+
+**One honest detail:** the server's own certificate still uses a standard signature, because Apple's TLS can't check post-quantum ones yet. The sealed layer doesn't rely on that certificate, so forging it wouldn't let anyone read or send commands.
 
 WristHub is custom code built from standard parts. It has automated tests but **has not had an independent security review**. The secrets are kept in Home Assistant's `.storage` folder, so protect your backups.
 
