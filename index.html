@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WristHub: Home Assistant on your Apple Watch, no phone needed</title>
+<meta name="description" content="Control Home Assistant straight from an Apple Watch. No iPhone, no cloud, no account. Post-quantum encryption, and limits for each child and guest.">
+<meta property="og:title" content="WristHub: your home, on your wrist">
+<meta property="og:description" content="Control Home Assistant straight from an Apple Watch. No iPhone, no cloud, no account.">
+<meta property="og:image" content="https://wristhub.app/images/share.png">
+<meta property="og:url" content="https://wristhub.app/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://wristhub.app/">
+<link rel="icon" href="images/logo.png">
+<link rel="preload" href="fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: Gabarito; src: url(fonts/gabarito.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: Atkinson; src: url(fonts/atkinson.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
+:root {
+  --dusk: #17406f; --night: #0f2c4f; --ink: #10253f; --paper: #ffffff; --mist: #e6eef7;
+  --lamp: #fac776; --leaf: #5cc9a6; --soft: #4a617c;
+}
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; }
+body { font: 400 1.125rem/1.6 Atkinson, system-ui, sans-serif; color: var(--ink); background: var(--paper); }
+h1, h2, h3 { font-family: Gabarito, system-ui, sans-serif; line-height: 1.08; text-wrap: balance; }
+h2 { font-size: clamp(2rem, 4.4vw, 3.1rem); font-weight: 700; letter-spacing: -.01em; }
+h3 { font-size: 1.35rem; font-weight: 700; }
+p { max-width: 62ch; text-wrap: pretty; }
+a { color: #115fae; text-underline-offset: .2em; }
+img { max-width: 100%; height: auto; display: block; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--lamp); outline-offset: 3px; border-radius: 8px; }
+main :focus-visible { outline-color: #115fae; }
+.wrap { width: min(1120px, 100% - 2.5rem); margin-inline: auto; }
+
+.top { background: var(--dusk); color: #fff; overflow: hidden; }
+.top :focus-visible { outline-color: var(--lamp); }
+.bar { display: flex; align-items: center; gap: 1.5rem; padding-block: 1.25rem; }
+.brand { display: flex; align-items: center; gap: .7rem; margin-right: auto; font: 700 1.35rem/1 Gabarito, sans-serif; color: #fff; text-decoration: none; }
+.brand img { width: 40px; border-radius: 50%; }
+.bar nav { display: flex; gap: 1.5rem; }
+.bar nav a { color: #fff; text-decoration: none; }
+.bar nav a:hover { text-decoration: underline; }
+.bar nav .coffee { padding: .45rem 1.1rem; margin-block: -.45rem; border-radius: 999px; background: #fff; color: var(--ink); font-weight: 700; }
+.bar nav .coffee:hover { background: var(--lamp); text-decoration: none; }
+
+.intro { padding-block: clamp(2rem, 5vw, 4rem) 0; }
+h1 { font-size: clamp(3rem, 9vw, 6.6rem); font-weight: 800; letter-spacing: -.025em; line-height: .95; max-width: 10ch; }
+.intro p { margin-top: 1.25rem; font-size: 1.3rem; line-height: 1.5; max-width: 44ch; color: #dbe8f6; }
+.get { display: flex; flex-wrap: wrap; align-items: center; gap: .9rem 1.5rem; margin-top: 1.75rem; }
+.button { display: inline-block; padding: .85rem 1.5rem; border-radius: 999px; background: var(--lamp); color: var(--ink); font: 700 1.1rem/1.2 Gabarito, sans-serif; text-decoration: none; }
+.button:hover { background: #ffd894; }
+.get a:not(.button) { color: #fff; }
+
+.scene { position: relative; margin-top: clamp(1rem, 3vw, 2rem); }
+.house { display: block; width: 100%; height: auto; overflow: visible; }
+.house .glass { fill: #0c2442; transition: fill .35s; }
+.house .spill { opacity: 0; transition: opacity .35s; }
+[data-kitchen=on] .g-kitchen .glass, [data-living=on] .g-living .glass, [data-bedroom=on] .g-bedroom .glass { fill: var(--lamp); }
+[data-kitchen=on] .g-kitchen .spill, [data-living=on] .g-living .spill, [data-bedroom=on] .g-bedroom .spill { opacity: .22; }
+.house .panel { transition: transform 1.1s cubic-bezier(.5, 0, .3, 1); }
+[data-garage=on] .panel { transform: translateY(-112px); }
+.house .leaf { transform-box: fill-box; transform-origin: left; transition: transform .5s; }
+[data-lock=on] .leaf { transform: scaleX(.35); }
+
+.wrist { position: absolute; right: 3%; bottom: 7%; width: clamp(250px, 27vw, 306px); }
+.case { position: relative; aspect-ratio: 422 / 514; border-radius: 27%/22%; background: #000; border: 7px solid #8d98a5; box-shadow: 0 0 0 3px #5c6773; }
+.case::after { content: ""; position: absolute; right: -19px; top: 27%; width: 11px; height: 17%; border-radius: 0 7px 7px 0; background: #8d98a5; }
+.strap { height: 74px; margin-inline: 17%; background: #2a3b50; }
+.strap.up { border-radius: 14px 14px 0 0; margin-bottom: -8px; } .strap.down { border-radius: 0 0 14px 14px; margin-top: -8px; }
+.face { position: absolute; inset: 0; padding: 13% 7% 9%; display: flex; flex-direction: column; font-family: Atkinson, sans-serif; color: #fff; }
+.face[hidden] { display: none; }
+.head { display: flex; justify-content: space-between; align-items: baseline; padding-inline: 8%; font-size: 1rem; line-height: 1.2; }
+.head span:first-child { color: #b6c2cf; }
+.tiles { flex: 1; display: grid; grid-template: 1fr 1fr / 1fr 1fr; gap: 6px; margin-top: 8px; }
+.tile { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; padding: 11px; border-radius: 20px; background: #242629; text-align: left; line-height: 1.15; font-size: .95rem; }
+.tile svg { width: 26px; height: 26px; fill: currentColor; }
+.tile small { display: block; font-size: .85rem; opacity: .85; }
+.tile[aria-pressed=true] { background: var(--lamp); color: #14100a; }
+.tile.door[data-open=true] { background: #85b8eb; color: #0c1a2a; }
+.ask { justify-content: center; align-items: center; gap: 12px; text-align: center; font-size: 1.1rem; line-height: 1.25; background: #000; border-radius: inherit; }
+.ask button { width: 88%; padding: .6rem; border-radius: 999px; background: #2b2e33; }
+.ask .yes { background: #7a1f24; }
+.hold { --turn: 0; width: 112px !important; aspect-ratio: 1; border-radius: 50% !important; display: grid; place-items: center; background: conic-gradient(#ef9595 calc(var(--turn) * 1turn), #4a2628 0) !important; touch-action: none; user-select: none; -webkit-user-select: none; }
+.hold i { display: grid; place-items: center; width: 92px; height: 92px; border-radius: 50%; background: #1d1011; }
+.hold svg { width: 42px; fill: #ef9595; }
+
+.whose { background: var(--night); color: #fff; }
+.whose .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: .9rem 1.5rem; padding-block: 1.25rem; }
+.pick { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: #0a203b; border: 0; }
+.pick button { padding: .45rem 1.15rem; border-radius: 999px; }
+.pick button[aria-pressed=true] { background: #fff; color: var(--ink); font-weight: 700; }
+.whose p { flex: 1 1 22rem; line-height: 1.4; }
+
+section { padding-block: clamp(3.5rem, 9vw, 7rem); }
+section p + p, section h2 + p { margin-top: 1.1rem; }
+.family .wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(2rem, 6vw, 5rem); align-items: center; }
+.family img { border: 1px solid #c9d6e4; border-radius: 12px; }
+
+.locks { background: var(--mist); }
+.locks dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0 3rem; margin-top: 2.5rem; }
+.locks dl > div { border-top: 3px solid var(--dusk); padding-block: 1.1rem 2rem; }
+.locks dt { font: 700 1.35rem/1.2 Gabarito, sans-serif; }
+.locks dd { margin: .5rem 0 0; }
+.plain { color: var(--soft); }
+
+.start ol { list-style: none; padding: 0; margin-top: 2.5rem; counter-reset: s; }
+.start li { counter-increment: s; display: grid; grid-template-columns: 4.5rem 1fr; padding-block: 1.6rem; border-top: 1px solid #c9d6e4; }
+.start li::before { content: counter(s); font: 800 3rem/1 Gabarito, sans-serif; color: var(--dusk); }
+.start li p { margin-top: .4rem; }
+.links { display: flex; flex-wrap: wrap; gap: .8rem 1.75rem; align-items: center; margin-top: 2rem; }
+.start .button { background: var(--dusk); color: #fff; } .start .button:hover { background: var(--night); }
+
+.know { background: var(--night); color: #fff; }
+.know a { color: var(--lamp); }
+.know ul { padding: 0; list-style: none; margin-top: 2rem; columns: 2 20rem; column-gap: 4rem; }
+.know li { break-inside: avoid; padding-block: .8rem; max-width: 52ch; }
+.know b { font-family: Gabarito, sans-serif; font-size: 1.15rem; display: block; }
+footer { background: var(--night); color: #c4d3e4; padding-block: 0 3rem; font-size: 1rem; }
+footer .wrap { border-top: 1px solid #35557c; padding-top: 1.75rem; display: flex; flex-wrap: wrap; gap: .6rem 1.75rem; }
+footer a { color: #fff; } footer p { flex-basis: 100%; max-width: none; }
+
+@media (max-width: 820px) {
+  .bar nav a:not(:last-child) { display: none; }
+  .scene { display: flex; flex-direction: column; }
+  .house { width: 165%; margin-left: -8%; }
+  .wrist { position: relative; right: auto; bottom: auto; margin: -20px auto 1.5rem; width: 262px; }
+  .family .wrap { grid-template-columns: minmax(0, 1fr); }
+  .start li { grid-template-columns: 3.2rem 1fr; } .start li::before { font-size: 2.3rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="bulb" viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-4 12.700V17h8v-2.300A7 7 0 0 0 12 2zM8.500 18.500h7V20h-7zM10 21h4v1.300h-4z"/></symbol>
+  <symbol id="shut" viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.500v11h-13V10zm2.200 0h5.600V7a2.800 2.800 0 0 0-5.600 0z"/></symbol>
+  <symbol id="free" viewBox="0 0 24 24"><path d="M9.200 10h9.300v11h-13V10H7V6.500a5 5 0 0 1 9.800-1.300l-2.100.7a2.800 2.800 0 0 0-5.500.6z"/></symbol>
+  <symbol id="gdown" viewBox="0 0 24 24"><path d="M2 9l10-6 10 6v12h-3V11H5v10H2zM7 12.500h10v2H7zm0 3.200h10v2H7zm0 3.200h10v2H7z"/></symbol>
+  <symbol id="gup" viewBox="0 0 24 24"><path d="M2 9l10-6 10 6v12h-3V11H5v10H2zM7 12.500h10v2H7z"/></symbol>
+</svg>
+
+<header class="top" id="top">
+  <div class="wrap bar">
+    <a class="brand" href="#top"><img src="images/logo.png" width="40" height="40" alt="">WristHub</a>
+    <nav><a href="#family">For families</a><a href="#security">Security</a><a href="#start">Get started</a><!-- support --><!-- /support --></nav>
+  </div>
+  <div class="wrap intro">
+    <h1>Your home, on your wrist</h1>
+    <p>WristHub runs Home Assistant straight from an Apple Watch. It needs no iPhone, no cloud and no account.</p>
+    <div class="get">
+      <!-- app-link --><a class="button" href="#start">Get started</a><span>Coming soon to the App Store</span><!-- /app-link -->
+    </div>
+  </div>
+  <div class="wrap scene" id="scene" data-kitchen="off" data-living="on" data-bedroom="off" data-lock="off" data-garage="off">
+    <svg class="house" viewBox="0 0 1120 500" role="img" aria-label="A house at dusk that responds to the watch">
+      <circle cx="905" cy="62" r="26" fill="#f4e6c6"/>
+      <path d="M-400 440h2000v80h-2000z" fill="#0f2c4f"/>
+      <path d="M130 200h370v240H130z" fill="#e8ddcf"/><path d="M96 208L315 62l219 146z" fill="#b5533f"/><path d="M410 92h40v66l-40-27z" fill="#8f3f30"/>
+      <path d="M500 262h236v178H500z" fill="#d8cab8"/><path d="M484 270l30-54h208l30 54z" fill="#9c4636"/>
+      <g class="g-bedroom"><rect class="glass" x="278" y="136" width="74" height="58"/><path d="M313 136h4v58h-4z" fill="#e8ddcf"/></g>
+      <g class="g-living"><path class="spill" d="M146 449h130l34 51H112z" fill="#fac776"/><rect class="glass" x="160" y="262" width="102" height="92"/><path d="M209 262h4v92h-4zM160 305h102v4H160z" fill="#e8ddcf"/></g>
+      <g class="g-kitchen"><path class="spill" d="M390 449h92l34 51H356z" fill="#fac776"/><rect class="glass" x="398" y="262" width="76" height="92"/><path d="M434 262h4v92h-4zM398 305h76v4h-76z" fill="#e8ddcf"/></g>
+      <path d="M294 296h74v144h-74z" fill="#f6c98a"/><path class="leaf" d="M298 300h66v140h-66z" fill="#1f6f8b"/><path d="M286 440h90v8h-90z" fill="#b9ab98"/>
+      <clipPath id="bay"><path d="M528 318h180v122H528z"/></clipPath>
+      <g clip-path="url(#bay)">
+        <path d="M528 318h180v122H528z" fill="#f2c27a"/>
+        <path d="M556 402q4-34 26-38h72q22 4 26 38v28H556z" fill="#3d7f6a"/><path d="M582 372h72l10 24h-92z" fill="#cfe6f2"/><circle cx="574" cy="412" r="7" fill="#fff"/><circle cx="662" cy="412" r="7" fill="#fff"/><path d="M562 428h20v12h-20zM654 428h20v12h-20z" fill="#1a2430"/>
+        <g class="panel"><path d="M528 318h180v122H528z" fill="#f7f2ea"/><path d="M528 347h180v3H528zM528 377h180v3H528zM528 407h180v3H528z" fill="#cbbfae"/></g>
+      </g>
+      <path d="M52 440q-10-58 22-84 34 26 24 84z" fill="#2f7d63"/>
+    </svg>
+    <div class="wrist">
+      <div class="strap up"></div>
+      <div class="case">
+        <div class="face" id="home"><div class="head"><span id="title">Favourites</span><span id="clock">6:42</span></div><div class="tiles" id="tiles"></div></div>
+        <div class="face ask" id="ask" role="dialog" aria-label="Garage door" hidden><p id="question"></p><button class="yes" id="yes">Yes</button><button id="no">Cancel</button></div>
+        <div class="face ask" id="unlock" role="dialog" aria-label="Front door" hidden><button class="hold" id="hold" aria-label="Hold to unlock"><i><svg><use href="#shut"/></svg></i></button><p>Hold to unlock</p><button id="back">Cancel</button></div>
+      </div>
+      <div class="strap down"></div>
+    </div>
+  </div>
+</header>
+
+<div class="whose"><div class="wrap">
+  <div class="pick" role="group" aria-label="Whose watch to try"><button data-who="parent" aria-pressed="true">A parent's watch</button><button data-who="child" aria-pressed="false">Sam's watch</button></div>
+  <p id="note" aria-live="polite">Go ahead, tap the watch. Turn on the kitchen lights or open the garage.</p>
+</div></div>
+
+<main>
+<section class="family" id="family"><div class="wrap">
+  <div>
+    <h2>For the child with a watch and no phone</h2>
+    <p>Give each child or guest their own account, then switch on the rooms and devices they may use. The older one gets the front door. The younger one gets a bedroom light.</p>
+    <p>Locks, garage doors and heating stay off until you allow each one. Change your mind, and it's gone from their watch within seconds.</p>
+    <p>Your own Home Assistant enforces the limits, so they can't be switched off from the watch.</p>
+  </div>
+  <img src="images/page.png" width="924" height="820" loading="lazy" alt="The WristHub page in Home Assistant, showing which rooms and devices one child can use">
+</div></section>
+
+<section class="locks" id="security"><div class="wrap">
+  <h2>Post-quantum encryption, because it opens your doors</h2>
+  <p>Someone could record encrypted traffic today and unlock it years from now with a quantum computer. WristHub is built with that in mind.</p>
+  <dl>
+    <div><dt>It stays in your home</dt><dd>The watch talks to your own server over your own Wi-Fi. There is no WristHub cloud to break into, and it keeps working when the internet is down.</dd></div>
+    <div><dt>Two locks, one inside the other</dt><dd>Every message is sealed with AES-256, using a secret agreed through ML-KEM-768. That travels inside a TLS 1.3 connection.</dd></div>
+    <div><dt>One watch, one home</dt><dd>Each watch has its own secret and only works with the server you paired it to. It won't start running the lights at a friend's house.</dd></div>
+  </dl>
+  <p class="plain">WristHub has automated tests, but nobody independent has reviewed its security yet. The code that runs on your server is <a href="https://github.com/ExecutiveKoder/wristhub">public</a>, so you can read it yourself.</p>
+</div></section>
+
+<section class="start" id="start"><div class="wrap">
+  <h2>Set it up in three steps</h2>
+  <ol>
+    <li><div><h3>Get the app on the watch</h3><p id="get-app"><!-- app-text -->WristHub is on its way to the App Store. It's free, and you'll install it right on the watch.<!-- /app-text --></p></div></li>
+    <li><div><h3>Add WristHub to Home Assistant</h3><p>Install the free add-on through HACS and restart. WristHub appears in your sidebar.</p></div></li>
+    <li><div><h3>Type the 6 numbers</h3><p>The watch shows 6 numbers. Type them into Home Assistant next to the person's name, and that watch is connected.</p></div></li>
+  </ol>
+  <div class="links"><a class="button" href="https://my.home-assistant.io/redirect/hacs_repository/?owner=ExecutiveKoder&amp;repository=wristhub&amp;category=integration">Open in HACS</a><a href="https://github.com/ExecutiveKoder/wristhub/blob/main/docs/HOW-TO.md">Read the how-to guide</a></div>
+</div></section>
+
+<section class="know"><div class="wrap">
+  <h2>Before you start</h2>
+  <ul>
+    <li><b>You need your own Home Assistant</b>Version 2026.11 or later.</li>
+    <li><b>You need watchOS 26 or later</b>That covers Series 6, SE 2, the first Ultra and anything newer.</li>
+    <li><b>It works at home</b>Control from outside your home network isn't available yet.</li>
+    <li><b>No push notifications</b>Apple only delivers those through its own cloud, so WristHub leaves them out.</li>
+  </ul>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <a href="https://github.com/ExecutiveKoder/wristhub">GitHub</a><a href="https://github.com/ExecutiveKoder/wristhub/blob/main/PRIVACY.md">Privacy</a><a href="mailto:support@smashrockmedia.com">support@smashrockmedia.com</a>
+  <p>Made by Smashrock Media Inc. Not affiliated with Apple, Home Assistant or Nabu Casa.</p>
+</div></footer>
+
+<script>
+const $ = (id) => document.getElementById(id), scene = $("scene").dataset;
+const all = {
+  kitchen: { name: "Kitchen lights", light: true }, living: { name: "Living room", light: true }, bedroom: { name: "My light", light: true },
+  lock: { name: "Front door", icon: ["shut", "free"], says: ["Locked", "Unlocked"] }, garage: { name: "Garage door", icon: ["gdown", "gup"], says: ["Closed", "Open"] },
+};
+const people = {
+  parent: { title: "Favourites", tiles: ["kitchen", "lock", "garage", "living"], note: "This watch can use everything. Tap a tile and look at the house." },
+  child: { title: "Hi, Sam!", tiles: ["bedroom", "living"], note: "Sam only gets two lights. The doors aren't hidden behind a password. They aren't on this watch at all." },
+};
+let who = "parent";
+const isOn = (id) => scene[id] === "on";
+function show(screen) { for (const s of ["home", "ask", "unlock"]) $(s).hidden = s !== screen; }
+function draw(focus) {
+  $("title").textContent = people[who].title;
+  $("tiles").replaceChildren(...people[who].tiles.map((id) => {
+    const d = all[id], on = isOn(id), b = document.createElement("button");
+    b.className = d.light ? "tile" : "tile door";
+    if (d.light) b.setAttribute("aria-pressed", on); else b.dataset.open = on;
+    b.innerHTML = `<svg aria-hidden="true"><use href="#${d.light ? "bulb" : d.icon[+on]}"/></svg><span>${d.name}<small>${d.light ? (on ? "On" : "Off") : d.says[+on]}</small></span>`;
+    b.onclick = () => tap(id);
+    if (id === focus) queueMicrotask(() => b.focus({ preventScroll: true }));
+    return b;
+  }));
+}
+function set(id, on) { scene[id] = on ? "on" : "off"; show("home"); draw(id); }
+function tap(id) {
+  if (all[id].light) return set(id, !isOn(id));
+  if (id === "garage") { $("question").textContent = (isOn(id) ? "Close" : "Open") + " Garage door?"; show("ask"); $("yes").focus({ preventScroll: true }); }
+  else if (isOn(id)) set(id, false);
+  else { show("unlock"); $("hold").focus({ preventScroll: true }); }
+}
+$("yes").onclick = () => set("garage", !isOn("garage"));
+$("no").onclick = () => { show("home"); draw("garage"); };
+$("back").onclick = () => { show("home"); draw("lock"); };
+let start = 0;
+const turn = (v) => $("hold").style.setProperty("--turn", v);
+function tick(t) { if (!start) return; const p = Math.min((t - start) / 1000, 1); turn(p); if (p < 1) return requestAnimationFrame(tick); let_go(); set("lock", true); }
+function let_go() { start = 0; turn(0); }
+$("hold").addEventListener("pointerdown", () => { start = performance.now(); requestAnimationFrame(tick); });
+for (const e of ["pointerup", "pointerleave", "pointercancel"]) $("hold").addEventListener(e, let_go);
+$("hold").addEventListener("contextmenu", (e) => e.preventDefault());
+// Keyboards and screen readers can't hold, so a plain press is enough there.
+$("hold").addEventListener("click", (e) => { if (e.detail === 0) set("lock", true); });
+for (const b of document.querySelectorAll("[data-who]")) b.onclick = () => {
+  who = b.dataset.who;
+  for (const o of document.querySelectorAll("[data-who]")) o.setAttribute("aria-pressed", o === b);
+  $("note").textContent = people[who].note; show("home"); draw();
+};
+$("clock").textContent = new Date().toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s?[ap]\.?m\.?/i, "");
+draw();
+</script>
+</body>
+</html>
