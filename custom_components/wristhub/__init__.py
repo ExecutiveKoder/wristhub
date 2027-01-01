@@ -95,5 +95,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Close the API and end every watch's live connection."""
     manager = hass.data.pop(DOMAIN)
+    manager.live.close()
     manager.notify()
     return True

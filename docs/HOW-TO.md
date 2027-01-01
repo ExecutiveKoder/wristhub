@@ -6,6 +6,8 @@
 - [Set limits for a child or guest](#set-limits-for-a-child-or-guest)
 - [Use it on the watch](#use-it-on-the-watch)
 - [Garage doors and gates](#garage-doors-and-gates)
+- [Cameras and doorbells](#cameras-and-doorbells)
+- [Home alarm](#home-alarm)
 - [Lost, replaced or handed-down watches](#lost-replaced-or-handed-down-watches)
 - [Update or remove it](#update-or-remove-it)
 - [Fix a problem](#fix-a-problem)
@@ -23,21 +25,23 @@ You don't need an iPhone. The watch needs watchOS 26 or later, which you can che
 
 ## Install it in Home Assistant
 
-### With HACS
+### From the Marketplace
 
-1. Open **HACS**, click the three dots at the top right and choose **Custom repositories**.
-2. Paste `https://github.com/ExecutiveKoder/wristhub`, choose **Integration** and click **Add**.
-3. Find **WristHub** in HACS and click **Download**.
-4. Restart Home Assistant.
+The Marketplace is the new name for HACS. It has been built into Home Assistant since version 2026.11.
+
+1. Go to **Settings > Marketplace**. The first time, accept the warning about community projects.
+2. Choose **Add from link**, enter `https://github.com/ExecutiveKoder/wristhub` and choose **Integration**. It may ask you to connect a GitHub account.
+3. Open **WristHub** there and click **Install**.
+4. If Home Assistant asks to restart, let it.
 5. Go to **Settings > Devices & services > Add integration**, search for **WristHub** and choose it.
 6. Keep port **8124** unless something else uses it.
 
 **WristHub** now appears in the sidebar. Only administrators can see it.
 
-### Without HACS
+### By hand
 
 1. Download this repository and copy `custom_components/wristhub` into the `custom_components` folder in your Home Assistant configuration. Make that folder if it isn't there.
-2. Continue from step 4 above.
+2. Restart Home Assistant, then continue from step 5 above.
 
 If you run Home Assistant in Docker without host networking, publish port 8124 too.
 
@@ -65,7 +69,7 @@ The numbers prove that the watch and your server are really talking to each othe
 
 1. On the WristHub page, type a name under **People with limits** and click **Add**.
 2. Switch on the rooms they may use. Open a room to choose single devices.
-3. Anything marked **Off by default** needs its own switch, even when its room is on. That covers locks, garage doors, gates, heating, scenes, scripts, buttons and outlets.
+3. Anything marked **Off by default** needs its own switch, even when its room is on. That covers locks, garage doors, gates, cameras, alarms, heating, scenes, scripts, buttons and outlets.
 4. Tap a **star** to put a device on their first screen. They can have up to 10.
 5. Connect their watch with the 6 numbers.
 
@@ -74,8 +78,6 @@ The numbers prove that the watch and your server are really talking to each othe
 Changes save by themselves and reach the watch within seconds.
 
 **Be careful with scripts, scenes and light groups.** Allowing one allows everything it does.
-
-Alarms and cameras can't be given to people with limits.
 
 An administrator can also change these limits from their own watch: swipe up to **More** and tap **Family**.
 
@@ -118,6 +120,38 @@ Every watch then shows what the sensor says. Without a sensor, a script says "Op
 
 **Check it once while you can see the door.** If a script moves the door both ways, a wrong sensor could make "Open" close it.
 
+## Cameras and doorbells
+
+Any camera in Home Assistant that gives pictures can be shown on the watch. Live video and the doorbell need **version 1.1 of the watch app**, which is coming after 1.0. Until then, cameras show still pictures.
+
+On the WristHub page, find the **Cameras** box and open a camera:
+
+- **Door or lock it opens** puts a button for that door under the picture. It asks before it does anything.
+- **Doorbell button** is what tells WristHub someone rang. It's filled in by itself when the camera and its button are one device. If the ring comes from something else, such as UniFi Access, choose that.
+
+When the doorbell rings, every watch that may see the camera and has WristHub open buzzes and shows it. Apple doesn't let an app open itself, so nothing happens on a watch where it's closed.
+
+If the picture freezes, it dims and says **Not live**.
+
+**Slow video?** The camera's box shows how the last live view went. If the number "here" is low, turn on a lower resolution stream for that camera in Home Assistant, and WristHub will use it. If only the number "on the watch" is low, it's the watch's connection. A watch near its iPhone may use Bluetooth, which is slower than Wi-Fi.
+
+Some cameras only offer live video in a form WristHub can't read, or send everything through their maker's own cloud. So far we've only tested with a UniFi doorbell.
+
+## Home alarm
+
+Your alarm is under **Home Alarm** on the watch. Arming and disarming both need a PIN.
+
+- **If Home Assistant asks for a PIN for your alarm,** use that same PIN on the watch. Your alarm checks it, and there's nothing to set up.
+- **If it never asks,** set a PIN in the **Home Alarm** box on the WristHub page. People with limits can't use the alarm until you do.
+
+After 5 tries that don't work, that person must wait 5 minutes, and longer each time after that. Your wall keypad isn't affected.
+
+**"The alarm didn't change"** means the PIN was wrong, or a door or window is open.
+
+**Test it once while you're home,** with a wrong PIN first and then the right one. Some alarm panels have a setting that lets them arm without checking a PIN.
+
+WristHub is a handy extra, not a replacement for your keypad. Keep a way to disarm that doesn't depend on a watch or your network.
+
 ## Lost, replaced or handed-down watches
 
 - **Lost:** on the WristHub page, choose the person and click **Disconnect watch**. For full access, open the person and click **Sign out watches**. It stops working straight away.
@@ -126,8 +160,8 @@ Every watch then shows what the sensor says. Without a sensor, a script says "Op
 
 ## Update or remove it
 
-- **Update:** HACS shows when there's a new version. Download it and restart Home Assistant. Watches stay connected.
-- **Remove:** go to **Settings > Devices & services > WristHub** and delete it. Then remove it from HACS and restart.
+- **Update:** Home Assistant shows when there's a new version under **Settings > Updates**. Install it and restart. Watches stay connected.
+- **Remove:** go to **Settings > Devices & services > WristHub** and delete it. Then remove it from the Marketplace and restart.
 
 ## Fix a problem
 
@@ -148,6 +182,9 @@ Check that it's switched on for them, and that it's in a room. Devices without a
 
 **A door shows open when it's closed.**
 Choose its sensor in the **Doors** box. See [Show whether it's really open](#show-whether-its-really-open).
+
+**"Open the Marketplace and read the warning first".**
+Go to **Settings > Marketplace** once, accept the warning, then try the update again.
 
 **The WristHub page looks old after an update.**
 Restart Home Assistant, then reload the page with Cmd + Shift + R, or Ctrl + Shift + R on Windows.

@@ -3,8 +3,8 @@ const COLORS = { purple: "#8f84e0", blue: "#4d94d6", pink: "#d9648a", amber: "#d
 const CSS = `
 :host { display:block; min-height:100vh; background:var(--primary-background-color); color:var(--primary-text-color); font-family:var(--ha-font-family-body, Roboto, sans-serif); }
 header { display:flex; align-items:center; gap:8px; height:var(--header-height,56px); padding:0 12px; background:var(--app-header-background-color); color:var(--app-header-text-color, var(--text-primary-color)); font-size:20px; }
-main { max-width:1080px; margin:0 auto; padding:16px; display:grid; grid-template-columns:300px minmax(0,1fr); gap:0 16px; align-items:start; grid-template-areas:"people person" "users person" "doors person"; grid-template-rows:auto auto 1fr; }
-@media (max-width:800px) { main { grid-template-columns:minmax(0,1fr); grid-template-areas:"people" "person" "users" "doors"; } }
+main { max-width:1080px; margin:0 auto; padding:16px; display:grid; grid-template-columns:300px minmax(0,1fr); gap:0 16px; align-items:start; grid-template-areas:"people person" "users person" "alarm person" "doors person" "cameras person"; grid-template-rows:auto auto auto auto 1fr; }
+@media (max-width:800px) { main { grid-template-columns:minmax(0,1fr); grid-template-areas:"people" "person" "users" "alarm" "doors" "cameras"; } }
 section { background:var(--card-background-color); border:1px solid var(--divider-color); border-radius:12px; padding:16px; margin-bottom:16px; }
 h2 { font-size:18px; font-weight:500; margin:0 0 4px; } h3 { font-size:15px; font-weight:500; margin:16px 0 6px; }
 p { margin:4px 0 12px; color:var(--secondary-text-color); font-size:14px; line-height:1.45; }
@@ -12,7 +12,7 @@ button { font:inherit; font-size:14px; min-height:40px; padding:0 16px; border-r
 button.main { background:var(--primary-color); color:var(--text-primary-color,#fff); border-color:transparent; }
 button.danger { color:var(--error-color); } button:disabled { opacity:.5; cursor:default; }
 :focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
-input[type=text] { font:inherit; min-height:40px; padding:0 12px; border-radius:8px; border:1px solid var(--divider-color); background:var(--primary-background-color); color:inherit; min-width:0; flex:1; box-sizing:border-box; }
+input[type=text], input[type=password] { font:inherit; min-height:40px; padding:0 12px; border-radius:8px; border:1px solid var(--divider-color); background:var(--primary-background-color); color:inherit; min-width:0; flex:1; box-sizing:border-box; }
 select { font:inherit; font-size:14px; width:100%; min-height:40px; padding:0 8px; margin:4px 0 14px; border-radius:8px; border:1px solid var(--divider-color); background:var(--primary-background-color); color:inherit; box-sizing:border-box; }
 form { display:flex; gap:8px; flex-wrap:wrap; } input.code { max-width:140px; font-size:18px; letter-spacing:3px; }
 .person { display:flex; align-items:center; gap:12px; width:100%; min-height:56px; border:0; border-radius:10px; padding:8px; text-align:left; color:inherit; }
@@ -147,6 +147,8 @@ class WristHubPanel extends HTMLElement {
         el("div", { style: "grid-area:people" }, this.data ? this.people() : null),
         el("div", { style: "grid-area:users" }, this.data ? this.fullAccess() : null),
         el("div", { style: "grid-area:doors" }, this.data?.doors.length ? this.doors() : null),
+        el("div", { style: "grid-area:alarm" }, this.data?.alarm?.found ? this.alarm() : null),
+        el("div", { style: "grid-area:cameras" }, this.data?.cameras?.length ? this.cameras() : null),
         el("div", { style: "grid-area:person" }, person ? this.person(person) : this.data ? el("section", {}, el("h2", {}, "Add your first person"),
           el("p", {}, "Give each child or guest their own account. You choose the rooms and devices, and this server enforces it.")) : null)),
       this.line);
@@ -173,6 +175,29 @@ class WristHubPanel extends HTMLElement {
       }, name, el("button", { class: "main", type: "submit" }, "Add")));
   }
 
+  alarm() {
+    const has = this.data.alarm.pin;
+    const pin = el("input", { type: "password", id: "alarm-pin", inputMode: "numeric", autocomplete: "new-password", maxLength: 8, placeholder: "4 to 8 numbers", "aria-label": "Alarm PIN" });
+    if (!this.data.alarm.needs && !has) {
+      return el("section", {}, el("h2", {}, "Home Alarm"),
+        el("p", {}, "Watches use your alarm's own PIN to arm and disarm, so there's nothing to set up here. Choose who can use it under each person."));
+    }
+    const save = (value, done) => this.act({ action: "alarm_pin", pin: value }, done);
+    return el("section", {},
+      el("h2", {}, "Home Alarm"),
+      el("p", {}, has
+        ? "A PIN is set. Every watch must enter it to arm or disarm."
+        : "Home Assistant never asks for a PIN for this alarm. Set one here and every watch must enter it to arm and disarm."),
+      el("form", {
+        onsubmit: (e) => {
+          e.preventDefault();
+          if (!/^[0-9]{4,8}$/.test(pin.value)) return this.say("Use 4 to 8 numbers.", "bad");
+          save(pin.value, "Alarm PIN saved.");
+        },
+      }, pin, el("button", { class: "main", type: "submit" }, has ? "Change" : "Save")),
+      has ? el("button", { onclick: () => confirm("Remove the alarm PIN? Watches with limits won't be able to use the alarm, and others may not be asked for one.") && save("", "Alarm PIN removed.") }, "Remove PIN") : null);
+  }
+
   doors() {
     const now = { on: "open now", off: "closed now" };
     return el("section", {},
@@ -184,6 +209,23 @@ class WristHubPanel extends HTMLElement {
           el("option", { value: "", textContent: "No sensor", selected: !d.sensor }),
           ...this.data.sensors.map((s) => el("option", { value: s.id, textContent: `${s.name} (${now[s.state] ?? "not available"})`, selected: s.id === d.sensor }))),
       ]));
+  }
+
+  cameras() {
+    const pick = (c, key, title, none, list) => [
+      el("label", { for: key + "-" + c.id }, el("small", {}, title)),
+      el("select", { id: key + "-" + c.id, onchange: (e) => this.act({ action: "camera", id: c.id, [key]: e.target.value }, "Saved.").then((ok) => ok || this.load()) },
+        el("option", { value: "", textContent: none, selected: !c[key] }),
+        ...list.map((x) => el("option", { value: x.id, textContent: x.name, selected: x.id === c[key] }))),
+    ];
+    return el("section", {},
+      el("h2", {}, "Cameras"),
+      el("p", {}, "Pick the door each camera looks at, to open it while you watch. When its doorbell rings, watches with WristHub open show the camera."),
+      ...this.data.cameras.map((c) => el("details", { open: this.open.has("v" + c.id), ontoggle: (e) => this.remember("v" + c.id, e) },
+        el("summary", {}, el("span", { class: "grow" }, c.name, el("small", {}, [c.door && "Opens a door", c.ring && "Doorbell"].filter(Boolean).join(", ") || "Picture only"))),
+        ...pick(c, "door", "Door or lock it opens", "None", this.data.openers),
+        ...pick(c, "ring", "Doorbell button", "Not a doorbell", this.data.buttons),
+        c.live ? el("p", {}, c.live) : null)));
   }
 
   fullAccess() {
@@ -238,7 +280,7 @@ class WristHubPanel extends HTMLElement {
     return el("details", { open: this.open.has(key), ontoggle: (e) => this.remember(key, e) },
       el("summary", {},
         el("span", { class: "grow" }, room.name, el("small", {}, count ? `${count} of ${room.devices.length} on` : "Off")),
-        room.id ? el("input", {
+        room.id && (p.rooms.includes(room.id) || room.devices.some((d) => !d.sensitive)) ? el("input", {
           type: "checkbox", class: "sw", id: "r-" + room.id, checked: p.rooms.includes(room.id), "aria-label": `Whole room: ${room.name}`,
           onclick: (e) => e.stopPropagation(), onchange: (e) => this.change(p.id, (c) => this.setRoom(c, room, e.target.checked)),
         }) : null),

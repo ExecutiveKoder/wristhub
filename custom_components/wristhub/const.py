@@ -6,10 +6,14 @@ Anything not listed here is impossible for a child, whatever a parent selects.
 from math import isfinite
 
 DOMAIN = "wristhub"
-VERSION = "2.1.0"
+VERSION = "2.4.1"
 CONF_PORT = "port"
 DEFAULT_PORT = 8124
 COLORS = ("purple", "blue", "pink", "amber", "teal", "coral")
+
+
+class Problem(Exception):
+    """A request that can't be carried out. The text is shown to the person."""
 
 
 def _num(low, high):
@@ -26,6 +30,10 @@ def _num(low, high):
 
 def _word(value):
     return isinstance(value, str) and 0 < len(value) <= 40
+
+
+def _pin(value):
+    return isinstance(value, str) and value.isascii() and value.isdigit() and len(value) <= 16
 
 
 def _rgb(value):
@@ -57,13 +65,20 @@ SERVICES = {
     "script": {"turn_on": {}},
     "button": {"press": {}},
     "input_button": {"press": {}},
+    # Only with the alarm PIN. See pin.py.
+    "alarm_control_panel": {
+        "alarm_arm_home": {"code": _pin}, "alarm_arm_away": {"code": _pin},
+        "alarm_arm_night": {"code": _pin}, "alarm_disarm": {"code": _pin},
+    },
     "vacuum": {"start": {}, "stop": {}, "return_to_base": {}},
+    # Only for looking at. api.py sends the pictures.
+    "camera": {},
     "sensor": {},
     "binary_sensor": {},
 }
 
 # Never switched on just because the room is. A parent must pick each one.
-_SENSITIVE_DOMAINS = {"lock", "climate", "scene", "script", "button", "input_button"}
+_SENSITIVE_DOMAINS = {"alarm_control_panel", "camera", "lock", "climate", "scene", "script", "button", "input_button"}
 # A script, button or relay with one of these icons works a door, so it is treated as one.
 _DOOR_DOMAINS = {"cover", "script", "scene", "button", "input_button", "switch"}
 _DOORS = ("garage", "gate", "door")
@@ -83,6 +98,13 @@ def door_kind(domain, attributes):
     # Many garage doors are set up without either, so a plain name counts too.
     name = str(attributes.get("friendly_name") or "").casefold().strip()
     return "garage" if name.endswith(("garage door", "garage doors")) else None
+
+
+def is_bell(domain, entity_id, attributes):
+    """Return True for something that can say a doorbell was pressed."""
+    if domain == "event":
+        return attributes.get("device_class") == "doorbell"
+    return domain == "binary_sensor" and "doorbell" in f"{entity_id} {attributes.get('friendly_name')}".casefold()
 
 
 def is_sensitive(domain, attributes):
@@ -107,9 +129,12 @@ ATTRIBUTES = (
 
 # What a watch with full access shows.
 FULL_DOMAINS = frozenset(SERVICES) | {
-    "alarm_control_panel", "automation", "camera", "group", "humidifier", "input_number", "input_select",
+    "automation", "camera", "group", "humidifier", "input_number", "input_select",
     "lawn_mower", "number", "person", "remote", "select", "siren", "valve", "water_heater", "weather",
 }
+
+# Alarms get a room of their own on every watch.
+ALARM_ROOM = {"id": "wristhub_alarm", "name": "Home Alarm"}
 
 # A request names one device. These would let it reach others.
 TARGET_KEYS = {"entity_id", "device_id", "area_id", "floor_id", "label_id"}

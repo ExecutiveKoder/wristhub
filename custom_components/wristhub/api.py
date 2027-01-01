@@ -118,7 +118,7 @@ class WatchView(HomeAssistantView):
                 state = hass.states.get(entity_id) if isinstance(entity_id, str) else None
                 if state is None or not manager.visible(owner, state):
                     raise Problem("That device isn't available.")
-                return {"entity": manager.export(state)}
+                return {"entity": manager.export(owner, state)}
             case "run" if limited:
                 await manager.run(owner, body.get("entity_id"), body.get("service"), body.get("data", {}))
                 return {"ok": True}
@@ -137,14 +137,21 @@ class WatchView(HomeAssistantView):
                 reply = result.as_dict()
                 speech = reply["response"].get("speech", {}).get("plain", {}).get("speech")
                 return {"answer": speech or "Done.", "conversation_id": reply.get("conversation_id")}
-            case "camera" if not limited:
+            case "camera":
                 from homeassistant.components.camera import async_get_image  # noqa: PLC0415
 
                 entity_id = body.get("entity_id")
                 state = hass.states.get(entity_id) if isinstance(entity_id, str) else None
                 if state is None or state.domain != "camera" or not manager.visible(owner, state):
                     raise Problem("That camera isn't available.")
-                image = await async_get_image(hass, entity_id, width=480)
+                # "live" comes from newer watches, with the number of the last picture they got.
+                if isinstance(after := body.get("live"), (int, float)) and (live := await manager.live.picture(entity_id, after)):
+                    return {"image": base64.b64encode(live[0]).decode(), "number": live[1]}
+                try:
+                    image = await async_get_image(hass, entity_id, width=480)
+                except HomeAssistantError as err:
+                    # Some cameras only offer live video, with no still pictures.
+                    raise Problem("This camera isn't sending a picture.") from err
                 return {"image": base64.b64encode(image.content).decode()}
             case "family" if not limited and owner.is_admin:
                 return manager.overview()
@@ -207,13 +214,17 @@ class WatchView(HomeAssistantView):
                 else:
                     old, new = item.data["old_state"], item.data["new_state"]
                     if new is not None and manager.visible(owner, new):
-                        messages.append({"type": "state", "entity": manager.export(new)})
+                        messages.append({"type": "state", "entity": manager.export(owner, new)})
                     elif new is None and old is not None and manager.visible(owner, old):
                         messages.append({"type": "removed", "entity_id": old.entity_id})
                     # A door's sensor changed, so the door did too.
                     for door, sensor in manager.sensors.items():
                         if sensor == item.data["entity_id"] and (state := hass.states.get(door)) and manager.visible(owner, state):
-                            messages.append({"type": "state", "entity": manager.export(state)})
+                            messages.append({"type": "state", "entity": manager.export(owner, state)})
+                    for camera in manager.rang(old, new):
+                        if manager.visible(owner, camera):
+                            manager.live.warm(camera.entity_id)
+                            messages.append({"type": "ring", "camera": camera.entity_id})
                 for message in messages:
                     await response.write(b"data: " + exchange.event(json_dumps(message).encode()) + b"\n\n")
         except ConnectionError:
@@ -240,6 +251,8 @@ async def change_people(manager: Manager, body: dict) -> dict:
             await manager.pair_grownup(person, body.get("code"))
         case "door_sensor":
             await manager.set_sensor(person, body.get("sensor"))
+        case "camera":
+            await manager.set_camera(person, body)
         case "unpair_user" if isinstance(person, str):
             await manager.unpair_grownup(person)
         case _:
@@ -262,13 +275,18 @@ class ParentView(HomeAssistantView):
     async def get(self, request: web.Request) -> web.Response:
         """Return people and devices."""
         manager = self._check(request)
-        return self.json({**manager.overview(), **manager.doors(), "users": await manager.full_access()})
+        return self.json({**manager.overview(), **manager.doors(), **manager.cameras(), "alarm": manager.alarm(), "users": await manager.full_access()})
 
     async def post(self, request: web.Request) -> web.Response:
         """Change people from the WristHub page."""
         manager = self._check(request)
         try:
-            return self.json(await change_people(manager, await _body(request)))
+            body = await _body(request)
+            # Not in change_people, which watches can reach: a PIN must not be replaceable from a wrist.
+            if body.get("action") == "alarm_pin":
+                await manager.set_pin(body.get("pin"))
+                return self.json({"ok": True})
+            return self.json(await change_people(manager, body))
         except Problem as err:
             return self.json_message(str(err), 400)
 

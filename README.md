@@ -27,10 +27,14 @@ Most watch apps need an iPhone nearby. WristHub doesn't. The watch talks directl
 - **Works without a phone.** Install it on the watch, connect once, and leave the phone in a drawer.
 - **Made for families.** Give each child or guest their own account, with only the rooms and devices you choose.
 - **Doors ask first.** Garage doors and gates ask before they move. Unlocking a lock needs a one-second hold.
+- **Arm and disarm your alarm.** Arm home, away or night, and disarm, with your PIN every time.
+- **See who's at the door.** When your doorbell rings and WristHub is open, the watch buzzes and shows the camera live.*
 - **Private.** No cloud service, no account, no tracking and no subscription.
 - **Quick to use.** Up to 10 favourites on the first screen, then your rooms, then everything else.
 
-It works with lights, switches, locks, garage doors, blinds, climate, music, fans, vacuums, scenes, scripts and sensors. Watches with full access also get cameras and alarms.
+It works with lights, switches, locks, garage doors, blinds, climate, music, fans, vacuums, scenes, scripts, sensors, cameras and alarms.
+
+\* Live video and the doorbell need **version 1.1 of the watch app**, which is coming after 1.0. Until then, cameras show still pictures.
 
 ## What you need
 
@@ -55,9 +59,11 @@ You don't need an iPhone. On the watch, open the **App Store**, search for **Wri
 
 ### 2. Add it to Home Assistant
 
-With [HACS](https://hacs.xyz) installed, click this button, then **Download**, and restart Home Assistant:
+Click this button to open WristHub in the **Marketplace**, the new name for HACS, then click **Install**. If Home Assistant asks to restart, let it.
 
-[![Open WristHub in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=ExecutiveKoder&repository=wristhub&category=integration)
+[![Open WristHub in the Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=ExecutiveKoder&repository=wristhub&category=integration)
+
+The first time, the Marketplace asks you to accept its warning about community projects and to connect a GitHub account.
 
 Then click this one to switch it on:
 
@@ -69,13 +75,13 @@ Then click this one to switch it on:
 2. In Home Assistant, open **WristHub** in the sidebar and choose who the watch is for.
 3. Type the 6 numbers the watch is showing.
 
-That's it. **[Read the full how-to guide](docs/HOW-TO.md)** for installing without HACS, setting limits for children, garage doors and fixing problems.
+That's it. **[Read the full how-to guide](docs/HOW-TO.md)** for installing by hand, setting limits for children, garage doors, cameras, alarms and fixing problems.
 
 ## You decide what each person can use
 
 ![The WristHub page in Home Assistant, with a list of people and the rooms each one can use](images/page.png)
 
-Locks, garage doors, heating, scenes and scripts stay **off** until you switch each one on, even when the rest of the room is allowed. Take something away and it's gone from the watch within seconds.
+Locks, garage doors, cameras, alarms, heating, scenes and scripts stay **off** until you switch each one on, even when the rest of the room is allowed. Take something away and it's gone from the watch within seconds.
 
 Your Home Assistant enforces the limits, not the watch, so they can't be bypassed from the watch.
 
@@ -95,8 +101,8 @@ Found a security problem? Please email support@smashrockmedia.com instead of ope
 ## Good to know
 
 - WristHub works on your home network. It doesn't work away from home yet.
-- There are no push notifications, because Apple only delivers those through its own cloud.
-- Cameras show a new picture every two seconds, not live video.
+- There are no push notifications, because Apple only delivers those through its own cloud. The doorbell shows up only while WristHub is open.
+- Camera video has no sound.
 
 ## Help
 
