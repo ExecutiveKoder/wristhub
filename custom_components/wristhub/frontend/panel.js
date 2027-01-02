@@ -3,8 +3,8 @@ const COLORS = { purple: "#8f84e0", blue: "#4d94d6", pink: "#d9648a", amber: "#d
 const CSS = `
 :host { display:block; min-height:100vh; background:var(--primary-background-color); color:var(--primary-text-color); font-family:var(--ha-font-family-body, Roboto, sans-serif); }
 header { display:flex; align-items:center; gap:8px; height:var(--header-height,56px); padding:0 12px; background:var(--app-header-background-color); color:var(--app-header-text-color, var(--text-primary-color)); font-size:20px; }
-main { max-width:1080px; margin:0 auto; padding:16px; display:grid; grid-template-columns:300px minmax(0,1fr); gap:0 16px; align-items:start; grid-template-areas:"people person" "users person" "alarm person" "doors person" "cameras person"; grid-template-rows:auto auto auto auto 1fr; }
-@media (max-width:800px) { main { grid-template-columns:minmax(0,1fr); grid-template-areas:"people" "person" "users" "alarm" "doors" "cameras"; } }
+main { max-width:1080px; margin:0 auto; padding:16px; display:grid; grid-template-columns:300px minmax(0,1fr); gap:0 16px; align-items:start; grid-template-areas:"people person" "users person" "alarm person" "doors person" "alerts person" "music person" "cameras person"; grid-template-rows:auto auto auto auto auto auto 1fr; }
+@media (max-width:800px) { main { grid-template-columns:minmax(0,1fr); grid-template-areas:"people" "person" "users" "alarm" "doors" "alerts" "music" "cameras"; } }
 section { background:var(--card-background-color); border:1px solid var(--divider-color); border-radius:12px; padding:16px; margin-bottom:16px; }
 h2 { font-size:18px; font-weight:500; margin:0 0 4px; } h3 { font-size:15px; font-weight:500; margin:16px 0 6px; }
 p { margin:4px 0 12px; color:var(--secondary-text-color); font-size:14px; line-height:1.45; }
@@ -12,7 +12,7 @@ button { font:inherit; font-size:14px; min-height:40px; padding:0 16px; border-r
 button.main { background:var(--primary-color); color:var(--text-primary-color,#fff); border-color:transparent; }
 button.danger { color:var(--error-color); } button:disabled { opacity:.5; cursor:default; }
 :focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
-input[type=text], input[type=password] { font:inherit; min-height:40px; padding:0 12px; border-radius:8px; border:1px solid var(--divider-color); background:var(--primary-background-color); color:inherit; min-width:0; flex:1; box-sizing:border-box; }
+input[type=text], input[type=password], input[type=time], input[type=number] { font:inherit; min-height:40px; padding:0 12px; border-radius:8px; border:1px solid var(--divider-color); background:var(--primary-background-color); color:inherit; min-width:0; flex:1; box-sizing:border-box; }
 select { font:inherit; font-size:14px; width:100%; min-height:40px; padding:0 8px; margin:4px 0 14px; border-radius:8px; border:1px solid var(--divider-color); background:var(--primary-background-color); color:inherit; box-sizing:border-box; }
 form { display:flex; gap:8px; flex-wrap:wrap; } input.code { max-width:140px; font-size:18px; letter-spacing:3px; }
 .person { display:flex; align-items:center; gap:12px; width:100%; min-height:56px; border:0; border-radius:10px; padding:8px; text-align:left; color:inherit; }
@@ -29,6 +29,7 @@ summary::-webkit-details-marker { display:none; } summary::before { content:"\\2
 .sw:checked { background:var(--primary-color); } .sw:checked::after { left:19px; }
 .colors { display:flex; gap:8px; margin:12px 0; } .colors button { width:32px; min-height:32px; padding:0; border-radius:50%; border:3px solid transparent; } .colors button[aria-pressed=true] { border-color:var(--primary-text-color); }
 .msg { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:5; max-width:90vw; box-sizing:border-box; padding:12px 20px; border-radius:24px; font-size:14px; background:var(--card-background-color); border:1px solid currentColor; } .bad { color:var(--error-color); } .good { color:var(--success-color,#0f8a4f); }
+.row { display:flex; align-items:center; gap:12px; min-height:44px; padding:5px 0; } .row input:not(.sw) { flex:0 1 84px; } .row input[type=time] { flex:1 1 0; padding:0 6px; font-size:14px; }
 .msg:empty { display:none; } form { margin-top:8px; }
 `;
 
@@ -99,7 +100,7 @@ class WristHubPanel extends HTMLElement {
       while (this.queue.length) {
         const next = this.queue.shift();
         const p = this.data.children.find((c) => c.id === next);
-        if (p) await this.post({ action: "save", id: p.id, name: p.name, color: p.color, rooms: p.rooms, devices: p.devices, favourites: p.favourites });
+        if (p) await this.post({ action: "save", id: p.id, name: p.name, color: p.color, rooms: p.rooms, devices: p.devices, favourites: p.favourites, siri: !!p.siri, announce: !!p.announce });
       }
       this.say("Saved. Their watch is up to date.", "good");
     } catch (e) {
@@ -148,6 +149,8 @@ class WristHubPanel extends HTMLElement {
         el("div", { style: "grid-area:users" }, this.data ? this.fullAccess() : null),
         el("div", { style: "grid-area:doors" }, this.data?.doors.length ? this.doors() : null),
         el("div", { style: "grid-area:alarm" }, this.data?.alarm?.found ? this.alarm() : null),
+        el("div", { style: "grid-area:alerts" }, this.data?.alerts?.ready || this.data?.alerts?.report ? this.alerts() : null),
+        el("div", { style: "grid-area:music" }, this.data?.music?.players.length ? this.music() : null),
         el("div", { style: "grid-area:cameras" }, this.data?.cameras?.length ? this.cameras() : null),
         el("div", { style: "grid-area:person" }, person ? this.person(person) : this.data ? el("section", {}, el("h2", {}, "Add your first person"),
           el("p", {}, "Give each child or guest their own account. You choose the rooms and devices, and this server enforces it.")) : null)),
@@ -211,6 +214,74 @@ class WristHubPanel extends HTMLElement {
       ]));
   }
 
+  music() {
+    const { players, playlists, usual } = this.data.music;
+    return el("section", {},
+      el("h2", {}, "Music"),
+      el("p", {}, "Speakers that watches can play music on, together or one by one. They're the \u201cMusic\u201d room under each person."),
+      ...players.map((p) => el("div", { class: "row" },
+        el("label", { class: "grow", for: "m-" + p.id }, p.name),
+        el("input", { type: "checkbox", class: "sw", id: "m-" + p.id, checked: p.on, onchange: (e) => this.act({ action: "music", player: p.id, on: e.target.checked }, "Saved.").then((ok) => ok || this.load()) }))),
+      el("label", { for: "m-usual" }, "Play this when somebody just says \u201cplay music\u201d"),
+      el("select", { id: "m-usual", onchange: (e) => this.act({ action: "music", usual: e.target.value }, "Saved.").then((ok) => ok || this.load()) },
+        el("option", { value: "", textContent: "The first one in the list", selected: !usual }),
+        ...playlists.map((i) => el("option", { value: i.id, textContent: i.name, selected: i.id === usual?.id }))));
+  }
+
+  // Alerts reach a watch whose app is closed, so they travel through Apple, sealed.
+  alerts() {
+    const { rules, devices, reach, report, ready } = this.data.alerts;
+    const people = [...this.data.children.map((c) => ({ id: c.id, name: c.name })), ...this.data.users.map((u) => ({ id: u.id, name: u.name + " (full access)" }))];
+    const save = (rule, change) => this.act({ action: "alert", id: rule.id, ...change }, "Saved.").then((ok) => ok || this.load());
+    const one = (rule) => {
+      const device = devices.find((d) => d.id === rule.device), key = "a" + rule.id, id = (x) => x + "-" + rule.id;
+      const when = device?.when.find((w) => w.id === rule.when);
+      const who = people.filter((p) => rule.who.includes(p.id)).map((p) => p.name.replace(" (full access)", ""));
+      const number = (name, title, hint) => el("div", { class: "row" },
+        el("label", { class: "grow", for: id(name) }, title, el("small", {}, hint)),
+        el("input", { type: "number", id: id(name), min: 0, max: 1440, value: rule[name], onchange: (e) => save(rule, { [name]: Math.max(0, Math.min(1440, Math.round(+e.target.value) || 0)) }) }));
+      const quiet = (i) => el("input", { type: "time", id: id("quiet" + i), value: rule.quiet[i], "aria-label": i ? "Quiet until" : "Quiet from",
+        onchange: (e) => e.target.value && save(rule, { quiet: rule.quiet.map((t, n) => n === i ? e.target.value : t) }) });
+      return el("details", { open: this.open.has(key), ontoggle: (e) => this.remember(key, e) },
+        el("summary", {}, el("span", { class: "grow" }, device ? `${device.name} ${when?.words ?? ""}` : "Device is missing",
+          el("small", {}, who.length ? who.join(", ") : "Nobody gets this yet"))),
+        device && device.when.length > 1 ? el("select", { id: id("when"), "aria-label": "When", onchange: (e) => save(rule, { when: e.target.value }) },
+          ...device.when.map((w) => el("option", { value: w.id, textContent: "When it " + w.words, selected: w.id === rule.when }))) : null,
+        el("h3", {}, "Who gets it"),
+        ...people.map((p) => el("div", { class: "row" },
+          el("label", { class: "grow", for: id("w" + p.id) }, p.name, rule.who.includes(p.id) && !reach.includes(p.id) ? el("small", {}, "Open WristHub on their watch and allow notifications") : null),
+          el("input", { type: "checkbox", class: "sw", id: id("w" + p.id), checked: rule.who.includes(p.id),
+            onchange: (e) => save(rule, { who: e.target.checked ? [...rule.who, p.id] : rule.who.filter((x) => x !== p.id) }) }))),
+        el("h3", {}, "How"),
+        rule.when === "ring" ? null : number("minutes", "Wait", "Minutes it has to stay that way first"),
+        rule.when === "ring" ? null : number("again", "Remind again", "Every so many minutes. 0 is never"),
+        el("div", { class: "row" }, el("label", { class: "grow", for: id("urgent") }, "Urgent", el("small", {}, "Can get through a Focus, such as Sleep")),
+          el("input", { type: "checkbox", class: "sw", id: id("urgent"), checked: rule.urgent, onchange: (e) => save(rule, { urgent: e.target.checked }) })),
+        el("div", { class: "row" }, el("label", { class: "grow", for: id("q") }, "Quiet hours", el("small", {}, "No alerts between these times")),
+          el("input", { type: "checkbox", class: "sw", id: id("q"), checked: !!rule.quiet, onchange: (e) => save(rule, { quiet: e.target.checked ? ["22:00", "07:00"] : null }) })),
+        rule.quiet ? el("div", { class: "row" }, quiet(0), "to", quiet(1)) : null,
+        el("label", { for: id("text") }, el("small", {}, "Your own words, if you like")),
+        el("form", { onsubmit: (e) => e.preventDefault() }, el("input", { type: "text", id: id("text"), maxLength: 120, value: rule.text,
+          placeholder: device ? `${device.name} ${when?.words ?? ""}` : "", onchange: (e) => save(rule, { text: e.target.value }) })),
+        el("div", { style: "display:flex;gap:8px;margin:16px 0;flex-wrap:wrap" },
+          el("button", { onclick: () => this.act({ action: "alert_test", id: rule.id }, "Test sent. Check the watch.") }, "Send a test"),
+          el("button", { class: "danger", onclick: () => confirm("Remove this alert?") && this.act({ action: "alert_remove", id: rule.id }, "Removed.") }, "Remove")));
+    };
+    return el("section", {},
+      el("h2", {}, "Alerts"),
+      el("p", {}, "These reach a watch even when WristHub is closed. Apple delivers them, but they're locked here and only that watch can read them."),
+      ready ? null : el("p", { class: "bad" }, report),
+      ...rules.map(one),
+      ready ? el("select", { id: "alert-new", "aria-label": "Add an alert", style: "margin-top:12px", onchange: async (e) => {
+        const device = devices.find((d) => d.id === e.target.value);
+        if (!device) return;
+        const made = await this.act({ action: "alert", device: device.id, when: device.when[0].id }, "Added. Now choose who gets it.");
+        if (made) { this.open.add("a" + made.id); this.draw(); }
+      } }, el("option", { value: "", textContent: "Add an alert...", selected: true }),
+        ...[...devices.filter((d) => d.alarm), ...devices.filter((d) => !d.alarm)].map((d) => el("option", { value: d.id, textContent: d.name }))) : null,
+      ready && report ? el("p", {}, report) : null);
+  }
+
   cameras() {
     const pick = (c, key, title, none, list) => [
       el("label", { for: key + "-" + c.id }, el("small", {}, title)),
@@ -269,6 +340,12 @@ class WristHubPanel extends HTMLElement {
           p.paired ? el("button", { onclick: () => confirm(`Disconnect ${p.name}'s watch?`) && this.act({ action: "unpair", id: p.id }, "Disconnected.") }, "Disconnect watch") : null,
           el("button", { class: "danger", onclick: () => confirm(`Remove ${p.name}? Their watch stops working at once.`) && this.act({ action: "remove", id: p.id }, "Removed.") }, "Remove person"))),
       el("section", {},
+        el("div", { class: "device", style: "padding:0 0 12px" },
+          el("label", { class: "grow", for: "siri" }, "Siri", el("small", {}, "Use what's switched on below by voice. Never opens doors or works the alarm.")),
+          el("input", { type: "checkbox", class: "sw", id: "siri", checked: !!p.siri, onchange: (e) => this.change(p.id, (c) => { c.siri = e.target.checked; }) })),
+        this.data.music?.players.length ? el("div", { class: "device", style: "padding:0 0 12px" },
+          el("label", { class: "grow", for: "announce" }, "Announcements", el("small", {}, "Record a message on the watch and play it in the music rooms switched on below.")),
+          el("input", { type: "checkbox", class: "sw", id: "announce", checked: !!p.announce, onchange: (e) => this.change(p.id, (c) => { c.announce = e.target.checked; }) })) : null,
         el("h2", {}, `What ${p.name} can use`),
         el("p", {}, "Switch on a room, or open it to pick devices. Anything marked \u201cOff by default\u201d needs its own switch, even when its room is on. A star puts it on their first screen (up to 10)."),
         ...this.data.rooms.map((room) => this.room(p, room))));

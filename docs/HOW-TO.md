@@ -8,6 +8,9 @@
 - [Garage doors and gates](#garage-doors-and-gates)
 - [Cameras and doorbells](#cameras-and-doorbells)
 - [Home alarm](#home-alarm)
+- [Music](#music)
+- [Announcements](#announcements)
+- [Siri](#siri)
 - [Lost, replaced or handed-down watches](#lost-replaced-or-handed-down-watches)
 - [Update or remove it](#update-or-remove-it)
 - [Fix a problem](#fix-a-problem)
@@ -151,6 +154,48 @@ After 5 tries that don't work, that person must wait 5 minutes, and longer each 
 **Test it once while you're home,** with a wrong PIN first and then the right one. Some alarm panels have a setting that lets them arm without checking a PIN.
 
 WristHub is a handy extra, not a replacement for your keypad. Keep a way to disarm that doesn't depend on a watch or your network.
+
+## Music
+
+Needs **version 1.1 of the watch app** and [Music Assistant](https://www.music-assistant.io), with its integration added to Home Assistant under **Settings > Devices & services**.
+
+On the WristHub page, find the **Music** box:
+
+- **Switch on the speakers** watches may use. Anything with "speaker" in its name starts on. Televisions and the rest start off.
+- **Choose what plays** when somebody just says "play music".
+
+People with limits only get the speakers you switch on for them, under **Music**. They can't play in other rooms, or stop music that someone else is playing there.
+
+On the watch, tap the **Music** tile:
+
+- **Rooms** (bottom left): tick one, several or all of them. You can add or remove a room while music plays.
+- **Choose** (bottom right): pick a playlist or station, or say what to play.
+- **The crown** changes the volume of all the ticked rooms together. A quieter room stays the quieter one.
+
+You can also use the microphone in WristHub: "Play music in kitchen and family room."
+
+**It says it's playing, but there's no sound?** If your speakers are on a separate network (VLAN), two things must be allowed in your firewall: Home Assistant reaching the speakers, and the speakers reaching Home Assistant. Allowing replies isn't enough, because the speakers open connections of their own. Give the speakers fixed addresses so the rules keep working.
+
+## Announcements
+
+Needs the same things as music. Your own voice plays on your speakers, after a short chime. Music pauses for it and then carries on.
+
+1. On the WristHub page, choose a person with limits and switch on **Announcements**. It's off until you do. People with full access already have it.
+2. On the watch, open **Music** and tap the **megaphone**.
+3. Tap the microphone, speak for up to 20 seconds, and tap again to send.
+
+It plays in every room that person can use. Tap the button at the bottom to choose fewer.
+
+## Siri
+
+Needs **version 1.1 of the watch app**. Every phrase ends with the app's name, because that's how Apple's Siri works with apps:
+
+- "Turn on the kitchen lights in WristHub"
+- "Play music in all rooms in WristHub"
+- "Pause the music in WristHub"
+- "Announce in WristHub" opens the page with the microphone
+
+People with limits need the **Siri** switch on their page. Siri never opens doors, unlocks anything or works the alarm. It only opens the page, where you confirm.
 
 ## Lost, replaced or handed-down watches
 

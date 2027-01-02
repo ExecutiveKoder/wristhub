@@ -29,12 +29,15 @@ Most watch apps need an iPhone nearby. WristHub doesn't. The watch talks directl
 - **Doors ask first.** Garage doors and gates ask before they move. Unlocking a lock needs a one-second hold.
 - **Arm and disarm your alarm.** Arm home, away or night, and disarm, with your PIN every time.
 - **See who's at the door.** When your doorbell rings and WristHub is open, the watch buzzes and shows the camera live.*
+- **Play music in any mix of rooms.** Tick the rooms, pick a playlist or say an artist, and turn the crown for volume.*
+- **Announce.** Say "dinner's ready" into your watch and it plays on your speakers, in your own voice.*
+- **Use Siri.** "Turn off the kitchen lights in WristHub." Siri never opens doors or works the alarm.*
 - **Private.** No cloud service, no account, no tracking and no subscription.
 - **Quick to use.** Up to 10 favourites on the first screen, then your rooms, then everything else.
 
 It works with lights, switches, locks, garage doors, blinds, climate, music, fans, vacuums, scenes, scripts, sensors, cameras and alarms.
 
-\* Live video and the doorbell need **version 1.1 of the watch app**, which is coming after 1.0. Until then, cameras show still pictures.
+\* These need **version 1.1 of the watch app**, which is coming after 1.0. Until then, cameras show still pictures. Music and announcements also need [Music Assistant](https://www.music-assistant.io).
 
 ## What you need
 
@@ -75,7 +78,7 @@ Then click this one to switch it on:
 2. In Home Assistant, open **WristHub** in the sidebar and choose who the watch is for.
 3. Type the 6 numbers the watch is showing.
 
-That's it. **[Read the full how-to guide](docs/HOW-TO.md)** for installing by hand, setting limits for children, garage doors, cameras, alarms and fixing problems.
+That's it. **[Read the full how-to guide](docs/HOW-TO.md)** for installing by hand, setting limits for children, garage doors, cameras, alarms, music and fixing problems.
 
 ## You decide what each person can use
 
@@ -101,7 +104,8 @@ Found a security problem? Please email support@smashrockmedia.com instead of ope
 ## Good to know
 
 - WristHub works on your home network. It doesn't work away from home yet.
-- There are no push notifications, because Apple only delivers those through its own cloud. The doorbell shows up only while WristHub is open.
+- The app has no push notifications, because Apple only delivers those through its own cloud. The doorbell shows up only while WristHub is open. The add-on has code for them, but it does nothing unless an administrator adds an Apple key of their own. See the [privacy policy](PRIVACY.md).
+- Music and announcements have only been tested with Arylic speakers so far.
 - Camera video has no sound.
 
 ## Help

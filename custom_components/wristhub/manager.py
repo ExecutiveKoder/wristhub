@@ -20,10 +20,14 @@ from homeassistant.helpers import (
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import ALARM_ROOM, ATTRIBUTES, COLORS, DOMAIN, FULL_DOMAINS, Problem, SERVICES, TARGET_KEYS, door_kind, is_bell, is_sensitive
+from .alerts import Alerts
+from .announce import Announcer
+from .const import ALARM_ROOM, ATTRIBUTES, COLORS, DOMAIN, FULL_DOMAINS, MUSIC_ROOM, Problem, SERVICES, TARGET_KEYS, door_kind, is_bell, is_sensitive
 from .live import Live
+from .music import Music
 from .pairing import Pairing
 from .pin import AlarmPin
+from .push import Push, valid_token
 from .sealed import Freshness, derive
 
 MAX_FAVOURITES = 10
@@ -52,6 +56,10 @@ class Manager:
         self.pairing: Pairing | None = None
         self.live = Live(hass)
         self.pin = AlarmPin(hass)
+        self.push = Push(hass)
+        self.alerts = Alerts(self)
+        self.music = Music(self)
+        self.announcer = Announcer(self)
         self._listeners: set[Callable[[], None]] = set()
 
     async def load(self) -> None:
@@ -62,14 +70,23 @@ class Manager:
         self.sensors = data.get("sensors", {})
         self.bells = data.get("bells", {})
         self.pin.saved = data.get("alarm_pin")
+        self.alerts.rules = data.get("alerts", {})
+        self.music.chosen = data.get("music", {}).get("chosen", {})
+        self.music.usual = data.get("music", {}).get("usual")
+        await self.push.load()
         for child in self.children.values():
             child.pop("token", None)
 
-    async def _changed(self) -> None:
+    async def save(self) -> None:
+        """Write everything to disk."""
         await self._store.async_save({
             "children": self.children, "watches": self.watches, "sensors": self.sensors, "bells": self.bells,
-            "alarm_pin": self.pin.saved,
+            "alarm_pin": self.pin.saved, "alerts": self.alerts.rules,
+            "music": {"chosen": self.music.chosen, "usual": self.music.usual},
         })
+
+    async def _changed(self) -> None:
+        await self.save()
         self.notify()
 
     @callback
@@ -88,6 +105,8 @@ class Manager:
 
     def area_of(self, entity_id: str) -> str | None:
         """Return the room of an entity, or of its device."""
+        if self.music.is_room(entity_id):
+            return MUSIC_ROOM["id"]
         entry = er.async_get(self.hass).async_get(entity_id)
         if entry is None:
             return None
@@ -128,6 +147,8 @@ class Manager:
                 attributes["code_arm_required"] = True
             elif self.pin.saved:
                 attributes.update(code_format="number", code_arm_required=True)
+        if self.music.is_room(state.entity_id):
+            attributes.update(self.music.export(owner, state))
         # The door is named only to someone who may use it.
         if (opens := self._opener(state.entity_id)) and self.visible(owner, opens):
             attributes["opens"] = opens.entity_id
@@ -146,16 +167,19 @@ class Manager:
                 rooms.setdefault(ALARM_ROOM["id"], {**ALARM_ROOM, "entities": []})["entities"].append(state.entity_id)
                 continue
             area_id = self.area_of(state.entity_id)
-            if area_id and (area := areas.async_get_area(area_id)):
+            if area_id == MUSIC_ROOM["id"]:
+                rooms.setdefault(area_id, {**MUSIC_ROOM, "entities": []})["entities"].append(state.entity_id)
+            elif area_id and (area := areas.async_get_area(area_id)):
                 room = rooms.setdefault(area_id, {"id": area_id, "name": area.name, "entities": []})
                 room["entities"].append(state.entity_id)
         if isinstance(owner, str):
             child = self.children[owner]
-            who = {"kind": "child", "admin": False, **{k: child[k] for k in ("name", "color", "favourites")}}
+            who = {"kind": "child", "admin": False, "siri": child.get("siri", False), **{k: child[k] for k in ("name", "color", "favourites")}}
         else:
-            who = {"kind": "grownup", "admin": owner.is_admin, "name": owner.name or "", "color": "teal", "favourites": []}
+            who = {"kind": "grownup", "admin": owner.is_admin, "name": owner.name or "", "color": "teal", "favourites": [], "siri": True}
         return {
             "type": "home", **who, "entities": entities,
+            "alerts": self.wants_alerts(owner), "announce": self.may_announce(owner) and bool(self.music.rooms(owner)),
             "rooms": sorted(rooms.values(), key=lambda r: r["name"].casefold()),
         }
 
@@ -250,6 +274,8 @@ class Manager:
         if not isinstance(text, str) or len(text) > 200:
             raise Problem("I didn't catch that.")
         child = self.children[child_id]
+        if (answer := await self.music.say(child_id, text)) is not None:
+            return answer
         words = "".join(c if c.isalnum() else " " for c in text.casefold()).split()
         said = f" {' '.join(words)} "
         mine = [s for s in self.hass.states.async_all() if self.allowed(child, s) and SERVICES[s.domain]]
@@ -324,6 +350,7 @@ class Manager:
             self.sensors[door] = sensor
         else:
             raise Problem("That sensor can't be used.")
+        self.alerts.restart()
         await self._changed()
 
     # Cameras and doorbells
@@ -357,22 +384,30 @@ class Manager:
             if e.startswith("event.") and (s := self.hass.states.get(e)) and is_bell("event", e, s.attributes)
         ), "")
 
-    def rang(self, old: State | None, new: State | None) -> list[State]:
-        """Return the cameras to show if this change is somebody pressing a doorbell."""
+    def pressed(self, old: State | None, new: State | None) -> bool:
+        """Return whether this change is somebody pressing a doorbell."""
         if old is None or new is None or old.state == new.state:
-            return []
+            return False
         if not is_bell(new.domain, new.entity_id, new.attributes):
-            return []
+            return False
         if new.domain == "event":
             # UniFi Access also reports the end of a ring.
             if str(new.attributes.get("event_type")).endswith("stop"):
-                return []
+                return False
             when = dt_util.parse_datetime(new.state)
             if when is None or abs((dt_util.utcnow() - when).total_seconds()) > RING_SECONDS:
-                return []
+                return False
         elif (old.state, new.state) != ("off", "on"):
-            return []
-        return [c for c in self.hass.states.async_all("camera") if self._button(c.entity_id) == new.entity_id]
+            return False
+        return True
+
+    def cameras_of(self, bell: str) -> list[State]:
+        """Return the cameras that belong to a doorbell button."""
+        return [c for c in self.hass.states.async_all("camera") if self._button(c.entity_id) == bell]
+
+    def rang(self, old: State | None, new: State | None) -> list[State]:
+        """Return the cameras to show if this change is somebody pressing a doorbell."""
+        return self.cameras_of(new.entity_id) if self.pressed(old, new) else []
 
     def cameras(self) -> dict:
         """Return every camera with its door and doorbell, and what to choose from."""
@@ -422,6 +457,7 @@ class Manager:
         }
         rooms[None] = {"id": "", "name": "No room", "devices": []}
         rooms[ALARM_ROOM["id"]] = {**ALARM_ROOM, "devices": []}
+        rooms[MUSIC_ROOM["id"]] = {**MUSIC_ROOM, "devices": []}
         for state in self.hass.states.async_all():
             if self._offered(state):
                 area = ALARM_ROOM["id"] if state.domain == "alarm_control_panel" else self.area_of(state.entity_id)
@@ -443,6 +479,8 @@ class Manager:
         return {
             "id": child_id,
             "paired": self._active(child=child_id) > 0,
+            "siri": child.get("siri", False),
+            "announce": child.get("announce", False),
             **{k: child[k] for k in ("name", "color", "rooms", "devices", "favourites")},
         }
 
@@ -455,10 +493,11 @@ class Manager:
             "name": "", "color": COLORS[len(self.children) % len(COLORS)],
             "rooms": [], "devices": {}, "favourites": [],
         }
-        new = {**old, **{k: body[k] for k in ("name", "color", "rooms", "devices", "favourites") if k in body}}
+        new = {**old, **{k: body[k] for k in ("name", "color", "rooms", "devices", "favourites", "siri", "announce") if k in body}}
         texts = lambda v: isinstance(v, list) and len(v) <= 500 and all(isinstance(x, str) for x in v)
         if not (
             isinstance(new["name"], str) and 0 < len(new["name"].strip()) <= 24
+            and isinstance(new.get("siri", False), bool) and isinstance(new.get("announce", False), bool)
             and new["color"] in COLORS and texts(new["rooms"]) and texts(new["favourites"])
             and isinstance(new["devices"], dict) and len(new["devices"]) <= 5000
             and all(isinstance(k, str) and isinstance(v, bool) for k, v in new["devices"].items())
@@ -482,6 +521,8 @@ class Manager:
         if self.children.pop(child_id, None) is None:
             raise Problem("That person no longer exists.")
         self._cancel(child=child_id)
+        for rule in self.alerts.rules.values():
+            rule["who"] = [p for p in rule["who"] if p != child_id]
         await self._changed()
 
     async def unpair(self, child_id: str) -> None:
@@ -501,6 +542,7 @@ class Manager:
         for watch in self.watches.values():
             if owner.items() <= watch.items():
                 watch["cancelled"] = True
+                watch.pop("push", None)
         cancelled = [k for k, w in self.watches.items() if w["cancelled"]]
         for key_id in cancelled[:-MAX_CANCELLED]:
             del self.watches[key_id]
@@ -521,6 +563,7 @@ class Manager:
         await self._add_watch(code, child=child_id)
         for key_id in old:
             self.watches[key_id]["cancelled"] = True
+            self.watches[key_id].pop("push", None)
         await self._changed()
 
     async def pair_grownup(self, user_id: str, code: object) -> None:
@@ -544,6 +587,67 @@ class Manager:
             return watch["child"] if watch["child"] in self.children else None
         user = await self.hass.auth.async_get_user(watch["user"])
         return user if user and user.is_active else None
+
+    def may_announce(self, owner: str | User) -> bool:
+        """Return whether this person may speak on the speakers. Off for limited people until a parent says so."""
+        return not isinstance(owner, str) or self.children[owner].get("announce", False)
+
+    def wants_alerts(self, owner: str | User) -> bool:
+        """Return whether this person's watch should ask for permission to show alerts."""
+        person = owner if isinstance(owner, str) else owner.id
+        return self.push.ready and any(person in rule["who"] for rule in self.alerts.rules.values())
+
+    async def set_push(self, key_id: bytes, token: object, kind: object) -> None:
+        """Remember how Apple can reach a watch, or forget it."""
+        watch = self.watches.get(key_id.hex())
+        if watch is None:
+            return
+        if token is None:
+            new = None
+        elif valid_token(token, kind):
+            new = {"token": token, "kind": kind}
+        else:
+            raise Problem("That request isn't valid.")
+        if watch.get("push") == new:
+            return
+        # A watch that was paired again keeps its address, so the old one must not use it too.
+        for other in self.watches.values():
+            if new and other.get("push", {}).get("token") == token:
+                other.pop("push")
+        if new:
+            watch["push"] = new
+        else:
+            watch.pop("push", None)
+        await self.save()
+
+    async def change_alert(self, body: dict) -> dict:
+        """Save or remove an alert. Only the WristHub page can."""
+        if body["action"] == "alert_remove":
+            self.alerts.remove(body.get("id"))
+            answer = {"ok": True}
+        else:
+            people = set(self.children) | {u["id"] for u in await self.full_access()}
+            answer = await self.alerts.save(body, people)
+        await self._changed()
+        return answer
+
+    async def change_music(self, body: dict) -> dict:
+        """Change the music settings. Only the WristHub page can."""
+        await self.music.change(body)
+        await self._changed()
+        return {"ok": True}
+
+    async def test_alert(self, rule_id: object) -> dict:
+        """Send one alert now."""
+        if not isinstance(rule_id, str) or rule_id not in self.alerts.rules:
+            raise Problem("That alert no longer exists.")
+        if not self.push.ready:
+            raise Problem("Add your Apple key first.")
+        if not self.alerts.rules[rule_id]["who"]:
+            raise Problem("Choose who gets this alert first.")
+        if not (sent := await self.alerts.test(rule_id)):
+            raise Problem(self.push.report or "No watch is ready. Open WristHub on it and allow notifications.")
+        return {"sent": sent}
 
     async def forget(self, key_id: bytes) -> None:
         """A watch signed itself out."""

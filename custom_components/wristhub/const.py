@@ -6,7 +6,7 @@ Anything not listed here is impossible for a child, whatever a parent selects.
 from math import isfinite
 
 DOMAIN = "wristhub"
-VERSION = "2.4.1"
+VERSION = "2.7.0"
 CONF_PORT = "port"
 DEFAULT_PORT = 8124
 COLORS = ("purple", "blue", "pink", "amber", "teal", "coral")
@@ -122,7 +122,7 @@ ATTRIBUTES = (
     "brightness", "supported_color_modes", "color_temp_kelvin", "min_color_temp_kelvin",
     "max_color_temp_kelvin", "rgb_color", "current_position", "percentage", "percentage_step",
     "temperature", "current_temperature", "min_temp", "max_temp", "target_temp_step",
-    "hvac_modes", "volume_level", "media_title", "code_format", "code_arm_required",
+    "hvac_modes", "volume_level", "media_title", "media_artist", "code_format", "code_arm_required",
     "options", "min", "max", "step", "humidity", "min_humidity", "max_humidity",
     "target_temp_low", "target_temp_high",
 )
@@ -135,6 +135,8 @@ FULL_DOMAINS = frozenset(SERVICES) | {
 
 # Alarms get a room of their own on every watch.
 ALARM_ROOM = {"id": "wristhub_alarm", "name": "Home Alarm"}
+# So does Music Assistant.
+MUSIC_ROOM = {"id": "wristhub_music", "name": "Music"}
 
 # A request names one device. These would let it reach others.
 TARGET_KEYS = {"entity_id", "device_id", "area_id", "floor_id", "label_id"}

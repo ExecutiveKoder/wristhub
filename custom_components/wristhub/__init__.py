@@ -89,6 +89,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     for event in (ar.EVENT_AREA_REGISTRY_UPDATED, dr.EVENT_DEVICE_REGISTRY_UPDATED, er.EVENT_ENTITY_REGISTRY_UPDATED):
         entry.async_on_unload(hass.bus.async_listen(event, moved))
+
+    async def begin(_hass: HomeAssistant) -> None:
+        manager.alerts.start()
+
+    # Not before everything has loaded, or a restart would look like doors opening.
+    entry.async_on_unload(async_at_started(hass, begin))
     return True
 
 
@@ -96,5 +102,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Close the API and end every watch's live connection."""
     manager = hass.data.pop(DOMAIN)
     manager.live.close()
+    manager.alerts.close()
+    manager.announcer.close()
     manager.notify()
     return True

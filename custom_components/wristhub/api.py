@@ -17,6 +17,7 @@ from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers.http import KEY_HASS, HomeAssistantView
 from homeassistant.helpers.json import json_dumps
 
+from .announce import SayView
 from .const import DOMAIN
 from .manager import Manager, Problem
 from .sealed import Exchange, open_request
@@ -92,6 +93,12 @@ class WatchView(HomeAssistantView):
         if body.get("op") == "goodbye":
             await manager.forget(exchange.key_id)
             return self._sealed(exchange, {"ok": True})
+        if body.get("op") == "push":
+            try:
+                await manager.set_push(exchange.key_id, body.get("token"), body.get("kind"))
+            except Problem as err:
+                return self._sealed(exchange, {"error": str(err)})
+            return self._sealed(exchange, {"ok": True})
         if body.get("op") == "stream":
             return await self._stream(request, manager, exchange)
         try:
@@ -110,6 +117,9 @@ class WatchView(HomeAssistantView):
     async def _run(self, request: web.Request, manager: Manager, owner: str | User, body: dict) -> dict:
         hass = request.app[KEY_HASS]
         limited = isinstance(owner, str)
+        # Siri is off for a limited person until a parent says otherwise.
+        if limited and body.get("via") == "siri" and not manager.children[owner].get("siri", False):
+            raise Problem("Siri is off for this watch. A grown-up can turn it on in Home Assistant.")
         match body.get("op"):
             case "home":
                 return manager.home(owner)
@@ -128,6 +138,8 @@ class WatchView(HomeAssistantView):
             case "ask" if limited:
                 return {"answer": await manager.ask(owner, body.get("text"))}
             case "ask" if isinstance(body.get("text"), str):
+                if (answer := await manager.music.say(owner, body["text"][:200])) is not None:
+                    return {"answer": answer}
                 from homeassistant.components.conversation import async_converse  # noqa: PLC0415
 
                 previous = body.get("conversation_id")
@@ -137,6 +149,10 @@ class WatchView(HomeAssistantView):
                 reply = result.as_dict()
                 speech = reply["response"].get("speech", {}).get("plain", {}).get("speech")
                 return {"answer": speech or "Done.", "conversation_id": reply.get("conversation_id")}
+            case "announce":
+                return await manager.announcer.say(owner, body)
+            case "music":
+                return await manager.music.request(owner, body)
             case "camera":
                 from homeassistant.components.camera import async_get_image  # noqa: PLC0415
 
@@ -275,7 +291,9 @@ class ParentView(HomeAssistantView):
     async def get(self, request: web.Request) -> web.Response:
         """Return people and devices."""
         manager = self._check(request)
-        return self.json({**manager.overview(), **manager.doors(), **manager.cameras(), "alarm": manager.alarm(), "users": await manager.full_access()})
+        if not manager.push.ready:
+            await manager.push.load()
+        return self.json({**manager.overview(), **manager.doors(), **manager.cameras(), "alarm": manager.alarm(), "alerts": manager.alerts.page(), "music": await manager.music.page(), "users": await manager.full_access()})
 
     async def post(self, request: web.Request) -> web.Response:
         """Change people from the WristHub page."""
@@ -286,9 +304,15 @@ class ParentView(HomeAssistantView):
             if body.get("action") == "alarm_pin":
                 await manager.set_pin(body.get("pin"))
                 return self.json({"ok": True})
+            if body.get("action") in ("alert", "alert_remove"):
+                return self.json(await manager.change_alert(body))
+            if body.get("action") == "music":
+                return self.json(await manager.change_music(body))
+            if body.get("action") == "alert_test":
+                return self.json(await manager.test_alert(body.get("id")))
             return self.json(await change_people(manager, body))
         except Problem as err:
             return self.json_message(str(err), 400)
 
 
-VIEWS = (PairView, WatchView, ParentView)
+VIEWS = (PairView, WatchView, ParentView, SayView)
